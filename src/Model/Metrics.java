@@ -79,13 +79,13 @@ public class Metrics {
                 switch (course) {
                     case APPETIZER:
                         loc1 = group.getKitchenOwner().getKitchenLocation();
-
+                        break;
                     case MAIN:
                         loc2 = group.getKitchenOwner().getKitchenLocation();
-
+                        break;
                     case DESSERT:
                         loc3 = group.getKitchenOwner().getKitchenLocation();
-
+                        break;
                 }
             }
         }
