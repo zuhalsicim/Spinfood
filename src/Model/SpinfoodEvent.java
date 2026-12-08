@@ -497,6 +497,24 @@ public class SpinfoodEvent {
      * @param cancelling The list of participants that are cancelling.
      */
     public void handleCancellingParticipant(List<Participant> cancelling) {
+        Set<Participant> pairedParticipants = new HashSet<>();
+        for (Pair pair : this.pairs) {
+            pairedParticipants.addAll(pair.getParticipants());
+        }
+        Set<Participant> syncedParticipants = new LinkedHashSet<>(this.successorParticipants);
+        syncedParticipants.addAll(getSuccessorParticipants());
+        syncedParticipants.removeAll(pairedParticipants);
+        this.successorParticipants = new ArrayList<>(syncedParticipants);
+
+        Set<Pair> groupedPairsSet = new HashSet<>();
+        for (Group group : this.groups) {
+            groupedPairsSet.addAll(group.getGroupPairs());
+        }
+        Set<Pair> syncedPairs = new LinkedHashSet<>(this.successorPairs);
+        syncedPairs.addAll(getSuccessorPairs());
+        syncedPairs.removeAll(groupedPairsSet);
+        this.successorPairs = new ArrayList<>(syncedPairs);
+
         List<Pair> pairsToRemove = new ArrayList<>();
         Map<Pair, Participant> participantsToReplace = new HashMap<>();
 

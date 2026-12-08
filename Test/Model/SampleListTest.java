@@ -233,4 +233,35 @@ class SampleListTest {
         assertFalse(event.getParticipants().contains(pairToCancel.getParticipant1()));
         assertFalse(event.getParticipants().contains(pairToCancel.getParticipant2()));
     }
+
+    @Test
+    void manualPairEditBeforeCancellationDoesNotAssignParticipantTwice() {
+        SpinfoodEvent event = buildSampleEvent();
+        List<Participant> waiting = event.getSuccessorParticipants();
+        assertTrue(waiting.size() >= 2);
+        Participant firstWaiting = waiting.get(0);
+        Participant secondWaiting = waiting.get(1);
+
+        // Simulate a manual pair edit adding two waiting participants into pairs without updating fields.
+        Pair manualPair = new Pair(firstWaiting, secondWaiting, firstWaiting.getFoodPreference(), false);
+        event.getPairs().add(manualPair);
+
+        Set<Pair> groupedPairs = new HashSet<>(GroupAlgorithm.findPairsWithGroups(event.getPairs(), event.getGroups()));
+        Pair meatPairWithKitchenOnP1 = groupedPairs.stream()
+                .filter(p -> p.getFoodPreference() == FoodPreference.MEAT
+                        && p.getParticipant1().getKitchen() != null
+                        && !p.getPariticipant2IsKitchenOwner())
+                .findFirst()
+                .orElseThrow();
+        Participant cancellingPartner = meatPairWithKitchenOnP1.getParticipant2();
+
+        event.handleCancellingParticipant(Collections.singletonList(cancellingPartner));
+
+        Set<Participant> seenInPairs = new HashSet<>();
+        for (Pair p : event.getPairs()) {
+            assertTrue(seenInPairs.add(p.getParticipant1()), "Participant assigned to two pairs: " + p.getParticipant1().getId());
+            assertTrue(seenInPairs.add(p.getParticipant2()), "Participant assigned to two pairs: " + p.getParticipant2().getId());
+        }
+        assertValidPlanInvariants(event, 144);
+    }
 }
