@@ -303,10 +303,7 @@ public class PairScreen {
         JButton redoButton = new JButton(language.equals("Deutsch") ? "Wiederholen" : "Redo");
 
         undoButton.addActionListener(e -> {
-            if (undoManager.canUndo()) {
-                undoManager.undo();
-                showPairManualAdjustmentScreen();
-            } else {
+            if (!undoManualEdit()) {
                 JOptionPane.showMessageDialog(frame,
                         language.equals("Deutsch") ? "Keine weiteren Schritte zum Rückgängigmachen!" : "No more steps to undo!",
                         language.equals("Deutsch") ? "Rückgängig" : "Undo",
@@ -316,10 +313,7 @@ public class PairScreen {
         });
 
         redoButton.addActionListener(e -> {
-            if (undoManager.canRedo()) {
-                undoManager.redo();
-                showPairManualAdjustmentScreen();
-            } else {
+            if (!redoManualEdit()) {
                 JOptionPane.showMessageDialog(frame,
                         language.equals("Deutsch") ? "Keine weiteren Schritte zum Wiederholen!" : "No more steps to redo!",
                         language.equals("Deutsch") ? "Wiederholen" : "Redo",
@@ -371,39 +365,7 @@ public class PairScreen {
                 return;
             }
 
-            Participant participant1 = pairToRemove.getParticipant1();
-            Participant participant2 = pairToRemove.getParticipant2();
-            FoodPreference foodPreference = pairToRemove.getFoodPreference();
-            boolean isKitchenOwner = pairToRemove.getPariticipant2IsKitchenOwner();
-            int pairNumber = pairToRemove.getNumber();
-
-            event1.getPairs().remove(pairToRemove);
-
-            undoManager.addEdit(new AbstractUndoableEdit() {
-                private final Pair removedPair = new Pair(participant1, participant2, foodPreference, isKitchenOwner);
-
-                @Override
-                public void undo() {
-                    super.undo();
-                    removedPair.setNumber(pairNumber);
-                    event1.getPairs().add(removedPair);
-                    showPairManualAdjustmentScreen();
-                }
-
-                @Override
-                public void redo() {
-                    super.redo();
-                    event1.getPairs().remove(removedPair);
-                    showPairManualAdjustmentScreen();
-                }
-
-                @Override
-                public String getPresentationName() {
-                    return language.equals("Deutsch") ? "Paar entfernen" : "Remove Pair";
-                }
-            });
-
-            showPairManualAdjustmentScreen();
+            removeManualPair(pairToRemove);
         } else {
             JOptionPane.showMessageDialog(frame,
                     language.equals("Deutsch") ? "Bitte wählen Sie ein Pärchen zum Entfernen aus!" : "Please select a pair to remove!",
@@ -411,6 +373,45 @@ public class PairScreen {
                     JOptionPane.ERROR_MESSAGE
             );
         }
+    }
+
+    void removeManualPair(Pair pairToRemove) {
+        Participant participant1 = pairToRemove.getParticipant1();
+        Participant participant2 = pairToRemove.getParticipant2();
+        FoodPreference foodPreference = pairToRemove.getFoodPreference();
+        boolean isKitchenOwner = pairToRemove.getPariticipant2IsKitchenOwner();
+        Integer pairNumber = pairToRemove.getNumber();
+
+        event1.getPairs().remove(pairToRemove);
+        event1.storeSuccessorParticipants();
+
+        undoManager.addEdit(new AbstractUndoableEdit() {
+            private final Pair removedPair = new Pair(participant1, participant2, foodPreference, isKitchenOwner);
+
+            @Override
+            public void undo() {
+                super.undo();
+                removedPair.setNumber(pairNumber);
+                event1.getPairs().add(removedPair);
+                event1.storeSuccessorParticipants();
+                refreshManualAdjustmentScreen();
+            }
+
+            @Override
+            public void redo() {
+                super.redo();
+                event1.getPairs().remove(removedPair);
+                event1.storeSuccessorParticipants();
+                refreshManualAdjustmentScreen();
+            }
+
+            @Override
+            public String getPresentationName() {
+                return language.equals("Deutsch") ? "Paar entfernen" : "Remove Pair";
+            }
+        });
+
+        refreshManualAdjustmentScreen();
     }
 
     /**
@@ -471,7 +472,12 @@ public class PairScreen {
                 kitchenOwner = 2;
         Pair newPair = new Pair(participant1, participant2, PairAlgorithm.findPairFoodPreference(participant1, participant2), kitchenOwner == 2);
         newPair.setNumber(getNextPairNumber());
+        addManualPair(newPair);
+    }
+
+    void addManualPair(Pair newPair) {
         event1.getPairs().add(newPair);
+        event1.storeSuccessorParticipants();
 
         undoManager.addEdit(new AbstractUndoableEdit() {
             private final Pair addedPair = newPair;
@@ -480,14 +486,16 @@ public class PairScreen {
             public void undo() {
                 super.undo();
                 event1.getPairs().remove(addedPair);
-                showPairManualAdjustmentScreen();
+                event1.storeSuccessorParticipants();
+                refreshManualAdjustmentScreen();
             }
 
             @Override
             public void redo() {
                 super.redo();
                 event1.getPairs().add(addedPair);
-                showPairManualAdjustmentScreen();
+                event1.storeSuccessorParticipants();
+                refreshManualAdjustmentScreen();
             }
 
             @Override
@@ -496,7 +504,31 @@ public class PairScreen {
             }
         });
 
-        showPairManualAdjustmentScreen();
+        refreshManualAdjustmentScreen();
+    }
+
+    boolean undoManualEdit() {
+        if (!undoManager.canUndo()) {
+            return false;
+        }
+        undoManager.undo();
+        refreshManualAdjustmentScreen();
+        return true;
+    }
+
+    boolean redoManualEdit() {
+        if (!undoManager.canRedo()) {
+            return false;
+        }
+        undoManager.redo();
+        refreshManualAdjustmentScreen();
+        return true;
+    }
+
+    private void refreshManualAdjustmentScreen() {
+        if (frame != null) {
+            showPairManualAdjustmentScreen();
+        }
     }
 
     /**

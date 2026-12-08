@@ -901,6 +901,25 @@ class SpinfoodEventTest {
 
 
     /**
+     * The getter must return the list passed to the setter. A getter that
+     * ignores the field and recomputes unpaired participants fails this:
+     * Alice is already paired, so she would be absent from that recomputation.
+     */
+    @Test
+    @DisplayName("Getter returns the successor list stored by the setter")
+    void getSuccessorParticipantsReturnsStoredList() {
+        spinfoodEvent.setParticipants(new ArrayList<>(Arrays.asList(Alice, Bob, Jane)));
+        spinfoodEvent.getPairs().add(pair1);
+        List<Participant> stored = new ArrayList<>(Arrays.asList(Alice));
+        spinfoodEvent.setSuccessorParticipants(stored);
+
+        assertSame(stored, spinfoodEvent.getSuccessorParticipants());
+        assertEquals(1, spinfoodEvent.getSuccessorParticipants().size());
+        assertTrue(spinfoodEvent.getSuccessorParticipants().contains(Alice));
+        assertFalse(spinfoodEvent.getSuccessorParticipants().contains(Jane));
+    }
+
+    /**
      *Verifies replacement of participant with available successor
      */
     @Test

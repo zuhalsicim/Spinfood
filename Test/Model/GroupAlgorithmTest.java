@@ -999,6 +999,22 @@ public class GroupAlgorithmTest {
     }
 
     /**
+     * Groups are three pairs. With only the cluster-size weight turned on, a candidate
+     * that makes a cluster of three must outscore a candidate that makes a different length.
+     * A constant numberOfElements component gives both candidates the same score.
+     */
+    @Test
+    public void testCalculatePairScore_NumberOfElementsDependsOnClusterLength() {
+        double weight = GroupAlgorithm.getWeighting(1);
+        double lengthThree = groupAlgorithm.calculatePairScore(pair4, Arrays.asList(pair1, pair2), 0, 0, 0, 0, 1, partyLocation);
+        double lengthTwo = groupAlgorithm.calculatePairScore(pair3, Arrays.asList(pair1), 0, 0, 0, 0, 1, partyLocation);
+
+        assertEquals(weight, lengthThree, 1e-9, "A new cluster of three pairs should take the full numberOfElements weight.");
+        assertTrue(lengthTwo >= 0.0 && lengthTwo <= weight, "The cluster-size component must stay inside the weight.");
+        assertTrue(lengthTwo < lengthThree, "A new cluster of two pairs must score below a cluster of three when only that weight is positive.");
+    }
+
+    /**
      * Test the scenario when validCandidates is empty, which should not modify the cluster.
      */
     @Test

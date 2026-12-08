@@ -514,13 +514,15 @@ public class GroupAlgorithm {
     protected static double calculatePairScore(Pair newPairCandidate, List<Pair> cluster,
                                              int foodPreference, int ageDifference, int genderDiversity, int pathLength, int numberOfElements, Location partyLocation) {
 
-        // calculate point between 0 and 1 for each criteria (We take 4 criteria: foodPreference, ageDifference, genderDiversity, pathLength)
+        // calculate point between 0 and 1 for each criteria
         double foodPreferenceScore = 1 - Math.abs(clusterAverageFoodPreferenceValue(cluster) - newPairCandidate.getAverageFoodPreferenceValue()) / 3; // maximum deviation is 3
         double ageDifferenceScore = 1 - Math.abs(clusterAverageAgeGroup(cluster) - newPairCandidate.getAverageAgeGroup()) / 8; // maximum deviation is 8
         List<Pair> newCluster = Stream.concat(cluster.stream(), Stream.of(newPairCandidate)).collect(Collectors.toList());
         double genderDiversityScore = 1 - 2 * Math.abs(0.5 - clusterFemaleProportion(newCluster)); // maximum deviation is 0.5
         double pathLengthScore = getPathLengthScore(cluster, newCluster, partyLocation);
-        double numberOfElementsScore = 1.0;
+        // A group is three pairs. The cluster loop stops at 9, so the new length is at most 9.
+        int newClusterLength = newCluster.size();
+        double numberOfElementsScore = Math.max(0.0, 1.0 - Math.abs(newClusterLength - 3) / 6.0);
 
         return getWeighting(foodPreference) * foodPreferenceScore
                 + getWeighting(ageDifference) * ageDifferenceScore

@@ -68,8 +68,22 @@ public class SpinfoodEvent {
         return afterDinnerPartyLocation;
     }
 
-    public List<Participant> getSuccessorParticipants() { return PairAlgorithm.findParticipantsWithoutPartner(participants, pairs); }
-    public void setSuccessorParticipants(List<Participant> successorParticipants) { this.successorParticipants = successorParticipants; }
+    public List<Participant> getSuccessorParticipants() {
+        return successorParticipants;
+    }
+
+    public void setSuccessorParticipants(List<Participant> successorParticipants) {
+        this.successorParticipants = successorParticipants;
+    }
+
+    /**
+     * Stores the participants who are not in a pair.
+     * This is the only computation that writes {@code successorParticipants}.
+     * {@link #getSuccessorParticipants()} only reads that field.
+     */
+    public void storeSuccessorParticipants() {
+        this.successorParticipants = PairAlgorithm.findParticipantsWithoutPartner(this.participants, this.pairs);
+    }
 
     public List<Pair> getSuccessorPairs() { return GroupAlgorithm.findPairsWithoutGroups(this.pairs, this.groups); }
     public void setSuccessorPairs(List<Pair> successorPairs) { this.successorPairs = successorPairs; }
@@ -205,7 +219,7 @@ public class SpinfoodEvent {
         PairAlgorithm.handlePairMatchingWithPreference(participantsWithMaybeKitchen, participantsWithNoKitchen, foodPreference, ageDifference, genderDiversity, false, this);
         PairAlgorithm.handlePairMatchingWithPreference(participantsWithMaybeKitchen, participantsWithMaybeKitchen, foodPreference, ageDifference, genderDiversity, false, this);
 
-        this.successorParticipants = PairAlgorithm.findParticipantsWithoutPartner(this.participants, this.pairs);
+        storeSuccessorParticipants();
         System.out.println("AFTER Number of participants without partner: " + this.successorParticipants.size());
         System.out.println("** end createPairs **");
         System.out.println();
@@ -218,7 +232,8 @@ public class SpinfoodEvent {
     public void showMetricsOfPairs() {
         System.out.println("====================Metrics of Pairs=====================");
         System.out.println(" Number of Pairs: " + this.pairs.size());
-        System.out.println(" Number of Successors(Nachrückende): " + PairAlgorithm.findParticipantsWithoutPartner(this.participants, this.pairs).size());
+        storeSuccessorParticipants();
+        System.out.println(" Number of Successors(Nachrückende): " + this.successorParticipants.size());
         double sumFemaleProportion = 0.0;
         int sumAgeDifference = 0;
         int sumFoodPreferenceDifference = 0;
