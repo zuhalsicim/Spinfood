@@ -205,7 +205,8 @@ public class SpinfoodEvent {
         PairAlgorithm.handlePairMatchingWithPreference(participantsWithMaybeKitchen, participantsWithNoKitchen, foodPreference, ageDifference, genderDiversity, false, this);
         PairAlgorithm.handlePairMatchingWithPreference(participantsWithMaybeKitchen, participantsWithMaybeKitchen, foodPreference, ageDifference, genderDiversity, false, this);
 
-        System.out.println("AFTER Number of participants without partner: " + PairAlgorithm.findParticipantsWithoutPartner(this.participants, this.pairs).size());
+        this.successorParticipants = PairAlgorithm.findParticipantsWithoutPartner(this.participants, this.pairs);
+        System.out.println("AFTER Number of participants without partner: " + this.successorParticipants.size());
         System.out.println("** end createPairs **");
         System.out.println();
     }
@@ -407,6 +408,7 @@ public class SpinfoodEvent {
                 countUnsuccessful++;
             }
         }
+        this.successorPairs = GroupAlgorithm.findPairsWithoutGroups(this.pairs, this.groups);
     }
 
 
@@ -512,8 +514,13 @@ public class SpinfoodEvent {
             }
         }
 
+        this.participants.removeAll(cancelling);
+        this.successorParticipants.removeAll(cancelling);
+
         // Remove pairs
         for (Pair pair : pairsToRemove) {
+            this.pairs.remove(pair);
+            this.successorPairs.remove(pair);
             replacePair(pair);
         }
 
@@ -534,11 +541,8 @@ public class SpinfoodEvent {
      */
     protected void replacePair(Pair cancellingPair) {
         boolean solved = false;
-        List<Pair> toRemovePair = new ArrayList<>();
-        List<Group> toRemoveGroup = new ArrayList<>();
         List<Pair> remainingPairs = new ArrayList<>();
         List<Group> remainingGroups = new ArrayList<>();
-        Pair newPair;
         for (Group group : groups) {
             if (group.getGroupPairs().contains(cancellingPair)) {
                 group.getGroupPairs().remove(cancellingPair);
@@ -547,38 +551,79 @@ public class SpinfoodEvent {
             }
         }
 
-        if(!successorPairs.isEmpty()) {
-            List<Pair> candidatePairs = GroupAlgorithm.findValidCandidatesForGroups(remainingPairs.getFirst(), successorPairs, this.pairs);
+        if (remainingGroups.isEmpty()) {
+            successorPairs.remove(cancellingPair);
+            cancellingPair.setHasCooked(false);
+            return;
+        }
+
+        List<Pair> eligibleSuccessors = new ArrayList<>(successorPairs);
+        eligibleSuccessors.remove(cancellingPair);
+
+        if (!eligibleSuccessors.isEmpty() && !remainingPairs.isEmpty()) {
+            List<Pair> groupedPairs = GroupAlgorithm.findPairsWithGroups(this.pairs, this.groups);
+            List<Pair> candidatePairs = GroupAlgorithm.findValidCandidatesForGroups(remainingPairs.getFirst(), eligibleSuccessors, groupedPairs);
             for (Pair pair : remainingPairs) {
-                candidatePairs.retainAll(GroupAlgorithm.findValidCandidatesForGroups(pair, successorPairs, this.pairs));
+                candidatePairs.retainAll(GroupAlgorithm.findValidCandidatesForGroups(pair, eligibleSuccessors, groupedPairs));
             }
+
+            List<Group> hostedGroups = new ArrayList<>();
+            for (Group group : remainingGroups) {
+                if (cancellingPair.equals(group.getKitchenOwner())) {
+                    hostedGroups.add(group);
+                }
+            }
+            if (!hostedGroups.isEmpty()) {
+                List<Group> otherGroups = new ArrayList<>(this.groups);
+                otherGroups.removeAll(hostedGroups);
+                candidatePairs.removeIf(candidate -> {
+                    for (Group hostedGroup : hostedGroups) {
+                        if (!GroupAlgorithm.checkIfPairCanCook(candidate, hostedGroup.getCourse(), groupedPairs, otherGroups)) {
+                            return true;
+                        }
+                    }
+                    return false;
+                });
+            }
+
             if (!candidatePairs.isEmpty()) {
-                newPair = candidatePairs.getFirst();
+                Pair newPair = candidatePairs.getFirst();
                 for (Group group : remainingGroups) {
                     group.getGroupPairs().add(newPair);
-                    if(group.getKitchenOwner().equals(cancellingPair)) group.setKitchenOwner(newPair);
+                    if (cancellingPair.equals(group.getKitchenOwner())) {
+                        group.setKitchenOwner(newPair);
+                        newPair.setHasCooked(true);
+                    }
                 }
+                cancellingPair.setHasCooked(false);
                 successorPairs.remove(newPair);
                 solved = true;
-            } else {
-                toRemovePair.addAll(remainingPairs);
-                toRemoveGroup.addAll(remainingGroups);
             }
-        }else {
-            toRemovePair.addAll(remainingPairs);
-            toRemoveGroup.addAll(remainingGroups);
         }
-        if(!solved) {
-            for (Pair pair : toRemovePair) {
+
+        if (!solved) {
+            Set<Group> toRemoveGroup = new LinkedHashSet<>(remainingGroups);
+            for (Pair pair : remainingPairs) {
                 for (Group group : groups) {
                     if (group.getGroupPairs().contains(pair)) {
                         toRemoveGroup.add(group);
-                        group.getGroupPairs().addAll(remainingPairs);
                     }
                 }
             }
+            Set<Pair> dissolvedPairs = new LinkedHashSet<>(remainingPairs);
+            for (Group group : toRemoveGroup) {
+                dissolvedPairs.addAll(group.getGroupPairs());
+                if (group.getKitchenOwner() != null) {
+                    group.getKitchenOwner().setHasCooked(false);
+                }
+            }
+            cancellingPair.setHasCooked(false);
             groups.removeAll(toRemoveGroup);
-            successorPairs.addAll(remainingPairs);
+            for (Pair pair : dissolvedPairs) {
+                if (this.pairs.contains(pair) && !successorPairs.contains(pair)) {
+                    successorPairs.add(pair);
+                }
+            }
         }
     }
 
@@ -594,7 +639,6 @@ public class SpinfoodEvent {
     public void replaceParticipant(Pair pair, Participant cancellingPar) {
         boolean remainingParIsFirstPar = false;
         Participant remainingPar;
-        Participant newParticipant;
         if (!pair.getParticipant1().equals(cancellingPar)) {
             remainingPar = pair.getParticipant1();
             pair.setParticipant2(null);
@@ -604,20 +648,78 @@ public class SpinfoodEvent {
             pair.setParticipant1(null);
         }
 
-
         List<Participant> availableSuccPar = PairAlgorithm.findValidCandidates(remainingPar, successorParticipants);
+        if (remainingPar.getKitchen() == null) {
+            availableSuccPar.removeIf(candidate -> candidate.getKitchen() == null);
+        }
+
+        List<Group> pairGroups = new ArrayList<>();
+        for (Group group : this.groups) {
+            if (group.getGroupPairs().contains(pair)) {
+                pairGroups.add(group);
+            }
+        }
+        if (!pairGroups.isEmpty()) {
+            boolean cancellingWasKitchenOwner = (remainingParIsFirstPar && pair.getPariticipant2IsKitchenOwner())
+                    || (!remainingParIsFirstPar && !pair.getPariticipant2IsKitchenOwner());
+            List<Group> otherGroups = new ArrayList<>(this.groups);
+            otherGroups.removeIf(group -> pair.equals(group.getKitchenOwner()));
+            availableSuccPar.removeIf(candidate -> {
+                FoodPreference updatedPref = PairAlgorithm.findPairFoodPreference(remainingPar, candidate);
+                Kitchen updatedKitchen = cancellingWasKitchenOwner
+                        ? (candidate.getKitchen() != null ? candidate.getKitchen() : remainingPar.getKitchen())
+                        : remainingPar.getKitchen();
+                if (updatedKitchen == null) {
+                    return true;
+                }
+                for (Group group : pairGroups) {
+                    for (Pair otherPair : group.getGroupPairs()) {
+                        if (otherPair.equals(pair)) {
+                            continue;
+                        }
+                        if ((updatedPref == FoodPreference.MEAT
+                                && (otherPair.getFoodPreference() == FoodPreference.VEGAN || otherPair.getFoodPreference() == FoodPreference.VEGGIE))
+                                || (otherPair.getFoodPreference() == FoodPreference.MEAT
+                                && (updatedPref == FoodPreference.VEGAN || updatedPref == FoodPreference.VEGGIE))) {
+                            return true;
+                        }
+                        if (updatedKitchen.equals(otherPair.getKitchen())
+                                || updatedKitchen.getLocation().equals(otherPair.getKitchenLocation())) {
+                            return true;
+                        }
+                    }
+                    if (pair.equals(group.getKitchenOwner())) {
+                        for (Group otherGroup : otherGroups) {
+                            if (otherGroup.getKitchenOwner() != null
+                                    && otherGroup.getCourse() == group.getCourse()
+                                    && otherGroup.getKitchenOwner().getKitchenLocation().equals(updatedKitchen.getLocation())) {
+                                return true;
+                            }
+                        }
+                    }
+                }
+                return false;
+            });
+        }
 
         if (!availableSuccPar.isEmpty()) {
-            newParticipant = availableSuccPar.getFirst();
-            if(remainingParIsFirstPar) {
+            Participant newParticipant = availableSuccPar.getFirst();
+            if (remainingParIsFirstPar) {
                 pair.setParticipant2(newParticipant);
             } else {
                 pair.setParticipant1(newParticipant);
             }
+            if (pair.getKitchen() == null && remainingPar.getKitchen() != null) {
+                pair.setPariticipant2IsKitchenOwner(!remainingParIsFirstPar);
+            }
+            pair.setFoodPreference(PairAlgorithm.findPairFoodPreference(pair.getParticipant1(), pair.getParticipant2()));
             successorParticipants.remove(newParticipant);
         } else {
             pairs.remove(pair);
-            successorParticipants.add(remainingPar);
+            successorPairs.remove(pair);
+            if (!successorParticipants.contains(remainingPar)) {
+                successorParticipants.add(remainingPar);
+            }
             replacePair(pair);
         }
 

@@ -401,9 +401,9 @@ public class GroupScreen {
                     int groupNumber = g.getNumber();
                     groupNumberMap.put(g,groupNumber);
                     event1.getGroups().remove(g);
-                    event1.getSuccessorPairs().addAll(g.getGroupPairs());
                     removedCluster.add(g);
                 }
+                event1.setSuccessorPairs(event1.getSuccessorPairs());
                 undoManager.addEdit(new AbstractUndoableEdit() {
                     @Override
                     public void undo() {
@@ -413,6 +413,7 @@ public class GroupScreen {
                             g.setGroupPairs(groupPairsMap.get(g));
                             event1.getGroups().add(g);
                         }
+                        event1.setSuccessorPairs(event1.getSuccessorPairs());
                         showGroupManualAdjustmentScreen();
                     }
 
@@ -422,6 +423,7 @@ public class GroupScreen {
                         for(Group g : removedCluster) {
                             event1.getGroups().remove(g);
                         }
+                        event1.setSuccessorPairs(event1.getSuccessorPairs());
                         showGroupManualAdjustmentScreen();
                     }
 
@@ -498,6 +500,7 @@ public class GroupScreen {
             g.setNumber(getNextGroupNumber());
             event1.getGroups().add(g);
         }
+        event1.setSuccessorPairs(event1.getSuccessorPairs());
 
         undoManager.addEdit(new AbstractUndoableEdit() {
 
@@ -507,6 +510,7 @@ public class GroupScreen {
                 for(Group g : result) {
                     event1.getGroups().remove(g);
                 }
+                event1.setSuccessorPairs(event1.getSuccessorPairs());
                 showGroupManualAdjustmentScreen();
             }
 
@@ -516,6 +520,7 @@ public class GroupScreen {
                 for(Group g : result) {
                     event1.getGroups().add(g);
                 }
+                event1.setSuccessorPairs(event1.getSuccessorPairs());
                 showGroupManualAdjustmentScreen();
             }
 
